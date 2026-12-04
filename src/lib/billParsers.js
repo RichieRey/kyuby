@@ -6,7 +6,7 @@
 // con correos reales (nov-2026); los demás usan el lector genérico.
 //
 // Cada lector recibe el mensaje ya leído:
-//   { id, sender, subject, date, text, hasPdf, getPdfText }
+//   { id, sender, subject, date, text, hasPdf, getPdfText, hasDian, getDianData }
 // y devuelve { valor, fechaPago, fuente } o null si no es una factura.
 // Nunca lanzan excepción para no tumbar el escaneo por un correo raro.
 
@@ -32,9 +32,18 @@ async function fromPdf(message) {
   }
 }
 
-// Genérico: primero el texto del correo y, si no trae el valor, el PDF adjunto.
+// Factura electrónica DIAN (.zip o .xml adjunto): el dato más confiable.
+async function fromDian(message) {
+  if (!message.hasDian) return null
+  const data = await message.getDianData()
+  if (!data?.valor) return null
+  return { valor: data.valor, fechaPago: data.fecha, fuente: 'xml' }
+}
+
+// Genérico: factura electrónica DIAN si viene, luego el texto del correo y
+// por último el PDF adjunto.
 async function generic(message) {
-  return fromText(message) || (await fromPdf(message))
+  return (await fromDian(message)) || fromText(message) || (await fromPdf(message))
 }
 
 export const PROVEEDORES_GMAIL = [
@@ -102,7 +111,9 @@ export const PROVEEDORES_GMAIL = [
     nombreSugerido: 'Agua',
     tipo: 'servicio',
     remitentes: ['acueducto.com.co'],
-    probado: false,
+    probado: true,
+    // El correo trae la fecha pero no el valor; el .zip adjunto trae la
+    // factura electrónica DIAN con los dos (probado dic-2026).
     leer: generic,
   },
 ]

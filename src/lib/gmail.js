@@ -7,6 +7,7 @@
 
 import { htmlToText } from './billText'
 import { extractPdfText } from './pdfText'
+import { dianFromAttachments } from './dianXml'
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
@@ -99,7 +100,10 @@ export async function getMessage(accessToken, messageId) {
   const pdf = attachments.find(
     (a) => a.mimeType === 'application/pdf' || a.filename?.toLowerCase().endsWith('.pdf')
   )
+  // Factura electrónica DIAN: .zip o .xml adjunto (ver dianXml.js).
+  const dianFiles = attachments.filter((a) => /\.(zip|xml)$/i.test(a.filename || ''))
   let pdfTextPromise = null
+  let dianPromise = null
   return {
     id: data.id,
     sender: headerValue(payload?.headers, 'From'),
@@ -107,6 +111,26 @@ export async function getMessage(accessToken, messageId) {
     date: new Date(Number(data.internalDate) || Date.now()),
     text,
     hasPdf: Boolean(pdf),
+    hasDian: dianFiles.length > 0,
+    getDianData() {
+      if (!dianFiles.length) return Promise.resolve(null)
+      if (!dianPromise) {
+        dianPromise = Promise.all(
+          dianFiles.map((a) =>
+            gmailFetch(accessToken, `/messages/${messageId}/attachments/${a.id}`).then((att) => ({
+              filename: a.filename,
+              bytes: base64UrlToBytes(att.data),
+            }))
+          )
+        )
+          .then(dianFromAttachments)
+          .catch((e) => {
+            console.warn('No se pudo leer la factura electrónica adjunta:', e)
+            return null
+          })
+      }
+      return dianPromise
+    },
     getPdfText() {
       if (!pdf) return Promise.resolve(null)
       if (!pdfTextPromise) {
