@@ -6,7 +6,7 @@
 // con correos reales (nov-2026); los demás usan el lector genérico.
 //
 // Cada lector recibe el mensaje ya leído:
-//   { id, sender, subject, date, text, hasPdf, getPdfText }
+//   { id, sender, subject, date, text, hasPdf, getPdfText, hasDian, getDianData }
 // y devuelve { valor, fechaPago, fuente } o null si no es una factura.
 // Nunca lanzan excepción para no tumbar el escaneo por un correo raro.
 
@@ -32,9 +32,18 @@ async function fromPdf(message) {
   }
 }
 
-// Genérico: primero el texto del correo y, si no trae el valor, el PDF adjunto.
+// Factura electrónica DIAN (.zip o .xml adjunto): el dato más confiable.
+async function fromDian(message) {
+  if (!message.hasDian) return null
+  const data = await message.getDianData()
+  if (!data?.valor) return null
+  return { valor: data.valor, fechaPago: data.fecha, fuente: 'xml' }
+}
+
+// Genérico: factura electrónica DIAN si viene, luego el texto del correo y
+// por último el PDF adjunto.
 async function generic(message) {
-  return fromText(message) || (await fromPdf(message))
+  return (await fromDian(message)) || fromText(message) || (await fromPdf(message))
 }
 
 export const PROVEEDORES_GMAIL = [
@@ -102,7 +111,19 @@ export const PROVEEDORES_GMAIL = [
     nombreSugerido: 'Agua',
     tipo: 'servicio',
     remitentes: ['acueducto.com.co'],
-    probado: false,
+    probado: true,
+    // El correo trae la fecha pero no el valor; el .zip adjunto trae la
+    // factura electrónica DIAN con los dos (probado dic-2026).
+    leer: generic,
+  },
+  {
+    id: 'sanitas',
+    nombre: 'EPS Sanitas Plan Premium',
+    nombreSugerido: 'Sanitas Plan Premium',
+    tipo: 'otro',
+    remitentes: ['facturacion.epssanitas.com'],
+    probado: true,
+    // "Monto a pagar $ $ 59900" y "Fecha límite de pago 15/12/2026" en el correo.
     leer: generic,
   },
 ]
@@ -119,8 +140,10 @@ export function providerForSender(sender) {
   return PROVEEDORES_GMAIL.find((p) => p.remitentes.some((r) => s.includes(r))) || null
 }
 
-// Devuelve el candidato listo para mostrar, o null si el correo no es una
-// factura de un proveedor conocido o no se le pudo sacar el valor.
+// Devuelve el candidato listo para mostrar, o null si el correo no es de un
+// proveedor conocido. Si es de uno conocido pero no se le pudo sacar el
+// valor, igual se devuelve con valor null y sinLeer: true, para que el
+// usuario lo escriba a mano en vez de perder la factura sin enterarse.
 export async function detectBill(message) {
   const provider = providerForSender(message.sender)
   if (!provider) return null
@@ -130,7 +153,6 @@ export async function detectBill(message) {
   } catch (e) {
     console.warn(`No se pudo leer la factura de ${provider.nombre}:`, e)
   }
-  if (!result) return null
   return {
     messageId: message.id,
     proveedorId: provider.id,
@@ -139,6 +161,10 @@ export async function detectBill(message) {
     nombreSugerido: provider.nombreSugerido,
     probado: provider.probado,
     recibido: message.date,
+    valor: null,
+    fechaPago: null,
+    fuente: null,
+    sinLeer: !result,
     ...result,
   }
 }

@@ -15,6 +15,8 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
   // Fecha de vencimiento escrita a mano para las facturas que no la traen,
   // por messageId ('YYYY-MM-DD').
   const [fechas, setFechas] = useState({})
+  // Valor escrito a mano para las facturas a las que no se les pudo leer.
+  const [valores, setValores] = useState({})
 
   const hhPath = ['households', householdId]
 
@@ -40,6 +42,13 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
     return fechas[bill.messageId] ?? item?.vencimiento ?? ''
   }
 
+  // Valor que se va a guardar: el leído de la factura o el que escribió el usuario.
+  function valorFor(bill) {
+    if (bill.valor) return bill.valor
+    const n = parseInt(String(valores[bill.messageId] || '').replace(/\D/g, ''), 10)
+    return n > 0 ? n : null
+  }
+
   async function resolve(bill, confirm) {
     setBusyId(bill.messageId)
     setError('')
@@ -48,8 +57,9 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
       if (confirm) {
         const item = matchItem(items, bill)
         const vencimiento = fechaFor(bill, item)
+        const valor = valorFor(bill)
         if (item) {
-          const update = { amount: bill.valor, proveedor: item.proveedor || bill.proveedor }
+          const update = { amount: valor, proveedor: item.proveedor || bill.proveedor }
           if (vencimiento) update.vencimiento = vencimiento
           batch.set(doc(db, ...hhPath, 'items', item.id), update, { merge: true })
         } else {
@@ -57,7 +67,7 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
             name: bill.nombreSugerido,
             tipo: bill.categoriaSugerida,
             proveedor: bill.proveedor,
-            amount: bill.valor,
+            amount: valor,
             periodicidad: 'mensual',
             vencimiento,
             notes: 'Agregado desde Gmail',
@@ -66,7 +76,7 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
           })
         }
       }
-      markProcessed(batch, bill, confirm ? 'confirmed' : 'ignored')
+      markProcessed(batch, { ...bill, valor: valorFor(bill) }, confirm ? 'confirmed' : 'ignored')
       await batch.commit()
       onResolved(bill.messageId)
     } catch (e) {
@@ -88,11 +98,12 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
           {candidates.map((c) => {
             const item = matchItem(items, c)
             const fecha = fechaFor(c, item)
+            const valor = valorFor(c)
             return (
               <div className="detected-bill-card" key={c.messageId}>
                 <div className="detected-bill-info">
                   <strong>
-                    {c.proveedor} · {formatCOP(c.valor)}
+                    {c.proveedor} · {c.valor ? formatCOP(c.valor) : 'valor sin leer'}
                   </strong>
                   <span className="muted">
                     {c.fechaPago
@@ -100,6 +111,20 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
                       : 'La factura no trae fecha límite'}
                     {` · llegó el ${c.recibido.toLocaleDateString('es-CO')}`}
                   </span>
+                  {c.sinLeer && (
+                    <label className="detected-bill-date">
+                      <span>No pude leer el valor. ¿Cuánto es?</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Ej. 85000"
+                        value={valores[c.messageId] ?? ''}
+                        onChange={(e) =>
+                          setValores((prev) => ({ ...prev, [c.messageId]: e.target.value }))
+                        }
+                      />
+                    </label>
+                  )}
                   {!c.fechaPago && (
                     <label className="detected-bill-date">
                       <span>¿Hasta cuándo se paga?</span>
@@ -126,8 +151,14 @@ export default function DetectedBillsModal({ householdId, items, candidates, onR
                 <div className="detected-bill-actions">
                   <button
                     className="btn-primary btn-small"
-                    disabled={busyId === c.messageId || !fecha}
-                    title={fecha ? undefined : 'Escribe la fecha de vencimiento'}
+                    disabled={busyId === c.messageId || !fecha || !valor}
+                    title={
+                      !valor
+                        ? 'Escribe el valor'
+                        : fecha
+                          ? undefined
+                          : 'Escribe la fecha de vencimiento'
+                    }
                     onClick={() => resolve(c, true)}
                   >
                     Confirmar

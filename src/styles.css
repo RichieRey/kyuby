@@ -922,3 +922,25 @@ select:focus {
   opacity: 0.5;
   padding: 24px 16px 32px;
 }
+
+/* En celular, el título de la lista va arriba y los botones abajo, a lo ancho,
+   sin partirse en dos líneas. */
+@media (max-width: 480px) {
+  .section-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .section-header h3 {
+    width: 100%;
+  }
+
+  .section-header-actions {
+    width: 100%;
+  }
+
+  .section-header-actions button {
+    flex: 1;
+    white-space: nowrap;
+  }
+}

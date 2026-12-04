@@ -25,6 +25,7 @@ import ItemFormModal from './components/ItemFormModal'
 import PayModal from './components/PayModal'
 import DetectedBillsModal from './components/DetectedBillsModal'
 import GmailBar from './components/GmailBar'
+import { syncReminders, remindersSupported } from './lib/localReminders'
 import {
   paymentId,
   statusFor,
@@ -150,6 +151,18 @@ export default function App() {
     () => rows.filter((r) => r.status === 'vencido' || r.status === 'proximo'),
     [rows]
   )
+
+  // En Android: reprograma los avisos del celular cuando cambian los datos.
+  // Espera un momento para no reprogramar en cada actualización de Firestore.
+  useEffect(() => {
+    if (!householdId || !remindersSupported()) return
+    const t = setTimeout(() => {
+      syncReminders(activeItems, payments, diasAviso).catch((e) =>
+        console.warn('No se pudieron programar los avisos:', e)
+      )
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [householdId, activeItems, payments, diasAviso])
 
   // Notificación del navegador con los vencidos y los próximos a vencer. Sale
   // una vez al día (no cada vez que se abre la app) y solo mirando el mes actual.
