@@ -140,8 +140,10 @@ export function providerForSender(sender) {
   return PROVEEDORES_GMAIL.find((p) => p.remitentes.some((r) => s.includes(r))) || null
 }
 
-// Devuelve el candidato listo para mostrar, o null si el correo no es una
-// factura de un proveedor conocido o no se le pudo sacar el valor.
+// Devuelve el candidato listo para mostrar, o null si el correo no es de un
+// proveedor conocido. Si es de uno conocido pero no se le pudo sacar el
+// valor, igual se devuelve con valor null y sinLeer: true, para que el
+// usuario lo escriba a mano en vez de perder la factura sin enterarse.
 export async function detectBill(message) {
   const provider = providerForSender(message.sender)
   if (!provider) return null
@@ -151,7 +153,6 @@ export async function detectBill(message) {
   } catch (e) {
     console.warn(`No se pudo leer la factura de ${provider.nombre}:`, e)
   }
-  if (!result) return null
   return {
     messageId: message.id,
     proveedorId: provider.id,
@@ -160,6 +161,10 @@ export async function detectBill(message) {
     nombreSugerido: provider.nombreSugerido,
     probado: provider.probado,
     recibido: message.date,
+    valor: null,
+    fechaPago: null,
+    fuente: null,
+    sinLeer: !result,
     ...result,
   }
 }
