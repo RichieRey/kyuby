@@ -116,6 +116,16 @@ export const PROVEEDORES_GMAIL = [
     // factura electrónica DIAN con los dos (probado dic-2026).
     leer: generic,
   },
+  {
+    id: 'sanitas',
+    nombre: 'EPS Sanitas Plan Premium',
+    nombreSugerido: 'Sanitas Plan Premium',
+    tipo: 'otro',
+    remitentes: ['facturacion.epssanitas.com'],
+    probado: true,
+    // "Monto a pagar $ $ 59900" y "Fecha límite de pago 15/12/2026" en el correo.
+    leer: generic,
+  },
 ]
 
 // Consulta de Gmail: correos de los remitentes conocidos de los últimos días

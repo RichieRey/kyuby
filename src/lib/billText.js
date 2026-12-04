@@ -23,7 +23,7 @@ export function parseAmountCO(raw) {
 // Monto después de "valor a pagar" / "total a pagar" (con o sin "a la fecha").
 export function findLabeledAmount(text) {
   const m = (text || '').match(
-    /(?:valor|total)\s+(?:total\s+)?a\s+pagar(?:\s+a\s+la\s+fecha)?[^\d$]{0,40}\$?\s*([\d][\d.,]*)/i
+    /(?:valor|total|monto)\s+(?:total\s+)?a\s+pagar(?:\s+a\s+la\s+fecha)?[^\d]{0,40}?([\d][\d.,]*)/i
   )
   return m ? parseAmountCO(m[1]) : null
 }
