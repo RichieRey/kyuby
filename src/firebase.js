@@ -5,7 +5,6 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  reauthenticateWithPopup,
   signInWithCredential,
   signOut,
   onAuthStateChanged,
@@ -58,68 +57,10 @@ try {
 
 export const googleProvider = new GoogleAuthProvider()
 
-// Scope adicional para que Kyuby pueda, más adelante, leer (solo lectura)
-// los correos de facturas del usuario y detectarlas automáticamente en vez
-// de depender de la foto/OCR manual. Es de solo lectura, nunca escribe ni
-// borra nada en el Gmail del usuario.
-const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
-googleProvider.addScope(GMAIL_READONLY_SCOPE)
+// Las facturas del correo ya no se leen desde la app: las lee una vez al día el
+// script de Gmail del presupuesto familiar y las deja en el hogar. Por eso el
+// login ya no pide permiso para leer Gmail.
 
-// El access token de Google (distinto del idToken/sesión de Firebase) es lo
-// que se necesita para llamar a la API de Gmail desde el cliente. Firebase no
-// lo guarda ni lo renueva, así que lo guardamos nosotros con su hora de
-// emisión. Dura una hora; lo damos por vencido a los 55 minutos. Va en
-// localStorage para que, si se vuelve a abrir la app dentro de esa hora, la
-// revisión del correo arranque sola. Es de solo lectura y se borra al salir.
-const GMAIL_TOKEN_KEY = 'kyuby_gmail_token'
-const GMAIL_TOKEN_TTL_MS = 55 * 60 * 1000
-
-function storeGmailAccessToken(accessToken) {
-  if (!accessToken) return
-  try {
-    localStorage.setItem(GMAIL_TOKEN_KEY, JSON.stringify({ token: accessToken, at: Date.now() }))
-  } catch (e) {
-    console.warn('No se pudo guardar el token de Gmail:', e)
-  }
-}
-
-// Token vigente para la API de Gmail, o null si no hay o ya venció.
-export function getGmailAccessToken() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(GMAIL_TOKEN_KEY) || 'null')
-    if (!saved?.token || Date.now() - saved.at > GMAIL_TOKEN_TTL_MS) return null
-    return saved.token
-  } catch {
-    return null
-  }
-}
-
-export function clearGmailAccessToken() {
-  try {
-    localStorage.removeItem(GMAIL_TOKEN_KEY)
-    sessionStorage.removeItem('kyuby_gmail_access_token') // formato anterior
-  } catch {
-    // noop
-  }
-}
-
-// Pide un token nuevo de Gmail sin cerrar la sesión de Kyuby. Abre la
-// ventana de Google (en Android, el selector de cuentas), así que debe
-// llamarse desde un toque del usuario para que el navegador no la bloquee.
-export async function connectGmail() {
-  if (Capacitor.isNativePlatform()) {
-    const result = await FirebaseAuthentication.signInWithGoogle({
-      scopes: [GMAIL_READONLY_SCOPE],
-    })
-    storeGmailAccessToken(result?.credential?.accessToken)
-  } else {
-    const result = await reauthenticateWithPopup(auth.currentUser, googleProvider)
-    storeGmailAccessToken(GoogleAuthProvider.credentialFromResult(result)?.accessToken)
-  }
-  const token = getGmailAccessToken()
-  if (!token) throw new Error('Google no entregó el permiso de Gmail.')
-  return token
-}
 
 // En la app nativa (Android empaquetado con Capacitor) el popup de Google no
 // funciona: Google bloquea el login OAuth dentro de un WebView embebido
@@ -133,26 +74,24 @@ export async function connectGmail() {
 // defecto — daba "The requested action is invalid"). El aviso de
 // "Cross-Origin-Opener-Policy... window.close" que se ve en consola con
 // popup es cosmético (Firebase ya lo maneja internamente); no debería
-// impedir que el accessToken llegue.
+// impedir el login.
 export async function loginWithGoogle() {
   if (Capacitor.isNativePlatform()) {
-    const result = await FirebaseAuthentication.signInWithGoogle({
-      scopes: [GMAIL_READONLY_SCOPE],
-    })
+    const result = await FirebaseAuthentication.signInWithGoogle()
     const idToken = result?.credential?.idToken
     if (!idToken) throw new Error('No se recibió el token de Google.')
-    storeGmailAccessToken(result?.credential?.accessToken)
     const credential = GoogleAuthProvider.credential(idToken)
     return signInWithCredential(auth, credential)
   }
-  const result = await signInWithPopup(auth, googleProvider)
-  const credential = GoogleAuthProvider.credentialFromResult(result)
-  storeGmailAccessToken(credential?.accessToken)
-  return result
+  return signInWithPopup(auth, googleProvider)
 }
 
 export async function logout() {
-  clearGmailAccessToken()
+  try {
+    localStorage.removeItem('kyuby_gmail_token') // permiso de Gmail de antes
+  } catch {
+    // noop
+  }
   if (Capacitor.isNativePlatform()) {
     try {
       await FirebaseAuthentication.signOut()

@@ -1,7 +1,9 @@
 # Kyuby — Home Bills & Subs
 
 Control de servicios públicos y suscripciones del hogar (antes "FacturApp"), con alertas antes del
-vencimiento y lectura de facturas desde Gmail.
+vencimiento. Las facturas del correo llegan solas: las lee una vez al día el script de Gmail del
+presupuesto familiar (`apps-script/facturas.gs` en RichieRey/presupuesto-familiar) y las deja en el
+hogar con su valor y fecha de pago.
 
 PWA hecha con React + Vite, con Firebase (Auth + Firestore) como backend, publicada en GitHub Pages
 con GitHub Actions. También se compila como app Android con Capacitor.
