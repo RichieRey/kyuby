@@ -465,41 +465,10 @@ select:focus {
 }
 
 /* Detected bills (Gmail) */
-.detected-bills-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
-.detected-bill-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-}
 
-.detected-bill-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 13px;
-}
 
-.detected-bill-info strong {
-  font-size: 14px;
-  color: var(--text);
-}
 
-.detected-bill-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
-}
 
 /* Item list */
 .item-list {
@@ -868,34 +837,9 @@ select:focus {
 }
 
 /* Revisión de Gmail */
-.gmail-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  margin-bottom: 18px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--surface, rgba(255, 255, 255, 0.04));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 13px;
-  color: var(--text);
-}
 
-.gmail-bar-found {
-  background: var(--accent-soft);
-  border-color: rgba(245, 121, 60, 0.3);
-}
 
-.gmail-bar-actions {
-  display: flex;
-  gap: 8px;
-}
 
-.gmail-bar .error-text {
-  margin: 0 !important;
-}
 
 .alert-days {
   display: flex;
@@ -904,17 +848,7 @@ select:focus {
   margin-bottom: 16px;
 }
 
-.detected-bill-date {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 0.9rem;
-}
 
-.detected-bill-date input {
-  width: auto;
-}
 
 .app-version {
   text-align: center;
@@ -943,4 +877,9 @@ select:focus {
     flex: 1;
     white-space: nowrap;
   }
+}
+
+.section-note {
+  margin: -4px 0 12px;
+  font-size: 13px;
 }
